@@ -22,6 +22,10 @@ Keep the repository in a short path such as `C:\icedeck`. Windows limits paths t
 | `python -m icedeck pair` | Open the pairing page of the running agent |
 | `python -m icedeck autostart enable\|disable\|status` | Start at sign-in (per-user Run key, no console window) |
 
+`scripts\run.ps1` passes its arguments on, so `run.ps1 autostart enable` and `run.ps1 pair` work from any folder.
+When you call Python yourself, use `python -P -m icedeck`: without `-P`, Python looks in the current folder first,
+and a folder there named `icedeck` (the repository itself) hides the real package.
+
 The first start opens the pairing page. Windows Firewall may ask once: allow private networks.
 Windows needs "Let desktop apps access your location" to be on before it reveals Wi-Fi details.
 

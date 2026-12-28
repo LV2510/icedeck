@@ -49,7 +49,7 @@ To keep the iPad awake while docked, set **Settings > Display & Brightness > Aut
 To start IceDeck every time you sign in to Windows:
 
 ```powershell
-C:\icedeck\agent\.venv\Scripts\python -m icedeck autostart enable
+powershell -ExecutionPolicy Bypass -File C:\icedeck\scripts\run.ps1 autostart enable
 ```
 
 A tray icon gives you **Pair a device**, **Open IceDeck** and **Quit**.
