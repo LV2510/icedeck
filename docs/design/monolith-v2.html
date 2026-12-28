@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1080, viewport-fit=cover">
+<title>IceDeck · Monolith v2</title>
+<style>
+:root{
+  --page:#030508; --bg:#070B11; --slab:#131E2A; --slab-lo:#0D151E; --fill:#15212D; --press:#1C2B3A;
+  --line:#1B2733; --text:#E9F2F8; --soft:#A9BBCA; --mute:#7F94A6;
+  --ice:#A5DCF7; --ice-ink:#07131C; --hot:#F2B35E; --danger:#F0827C;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:var(--page);display:grid;place-items:center;color:var(--text);
+  font-family:-apple-system,"SF Pro Display","Segoe UI Variable Display","Segoe UI Variable","Segoe UI",sans-serif;
+  font-size:15px;line-height:1.2;-webkit-font-smoothing:antialiased;
+  -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:2px solid var(--ice);outline-offset:2px}
+svg{display:block;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.num{font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
+
+.frame{position:relative;width:1080px;height:810px;overflow:hidden;background:var(--bg)}
+
+/* header: y 28–100 */
+header{position:absolute;left:32px;right:32px;top:28px;height:72px;display:flex;align-items:center}
+.clock{font-size:60px;font-weight:350;letter-spacing:-.03em;line-height:72px}
+.date{margin-left:20px;font-size:17px;color:var(--soft);padding-top:22px}
+.conn{margin-left:auto;display:flex;align-items:center;gap:10px;font-size:15px;color:var(--soft)}
+.conn i{width:8px;height:8px;border-radius:50%;background:var(--ice)}
+.gear{width:56px;height:56px;margin:0 -14px 0 14px;display:grid;place-items:center;border-radius:16px;color:var(--soft)}
+
+
+/* two columns: stats 584 (3 x 178.67 + 2 x 24) | gap 48 | controls 384 (3 x 120 + 2 x 12), y 124–778 */
+.stats,.ctl{position:absolute;top:124px;height:654px}
+.stats{left:32px;width:584px}
+.ctl{left:664px;width:384px}
+.stats>*,.ctl>*{position:absolute;left:0;right:0}
+hr{border:0;height:1px;background:var(--line)}
+.k{font-size:14px;line-height:18px;color:var(--mute)}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);column-gap:24px}
+.big{display:flex;align-items:flex-start;font-size:92px;line-height:92px;font-weight:350;letter-spacing:-.045em;margin-left:-5px}
+.big small{font-size:28px;line-height:32px;font-weight:400;letter-spacing:0;color:var(--mute);margin:14px 0 0 6px}
+.v{display:flex;align-items:baseline;font-size:34px;line-height:42px;letter-spacing:-.02em;white-space:nowrap}
+.v small{font-size:14px;letter-spacing:0;color:var(--mute);margin-left:6px}
+.v small.p{margin-left:3px}
+
+/* data lines */
+.track{height:4px;border-radius:2px;background:#22303D;overflow:hidden}
+.track i{display:block;height:100%;background:var(--ice);transform-origin:0 50%}
+.stats .track{margin-top:4px}
+.stats .track i{opacity:.8}
+.graph{display:block;overflow:visible}
+.grid{stroke:var(--line);stroke-width:1}
+.ln{stroke:var(--ice);stroke-width:2;opacity:.8}
+.ln.up{stroke-width:1.6;stroke-dasharray:2 5;opacity:.75}
+.end{fill:var(--ice);stroke:none}
+svg text{fill:var(--mute);stroke:none;font-size:12px}
+.temp{align-self:end;padding-bottom:9px}
+.cpu{position:relative}
+.cpu svg{position:absolute;right:0;top:26px}
+.key{display:flex;align-items:center;gap:8px}
+.link{margin-top:14px;font-size:14px;line-height:20px;color:var(--soft)}
+
+/* controls */
+.now{height:64px;display:flex;align-items:center}
+.now h2{font-size:24px;line-height:30px;font-weight:500;letter-spacing:-.01em}
+.now p{font-size:15px;line-height:20px;color:var(--soft);margin-top:2px}
+.tp{margin-left:auto;display:flex;gap:8px;margin-right:-14px}
+.tp button{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;color:var(--soft)}
+.tp .play{color:var(--text)}
+.tp svg{fill:currentColor}
+.now+.track{margin-top:18px}
+.now+.track i{background:var(--soft)}
+.play .b{display:none}.play[aria-pressed=false] .a{display:none}.play[aria-pressed=false] .b{display:block}
+
+.volrow{display:flex;align-items:center;height:66px}
+.vol{display:flex;align-items:baseline;height:48px;font-size:50px;line-height:48px;font-weight:350;letter-spacing:-.04em;margin-left:-3px}
+.vol small{font-size:22px;color:var(--mute);margin-left:4px;letter-spacing:0}
+.pair{margin-left:auto;display:flex;gap:16px}
+.rnd{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;background:var(--fill)}
+.togs{display:flex;gap:12px;margin-top:16px}
+.tog{flex:1;height:56px;border-radius:16px;display:flex;align-items:center;justify-content:center;gap:10px;font-size:15px;color:var(--soft);background:var(--fill)}
+.tog[aria-pressed=true]{background:var(--ice);color:var(--ice-ink);font-weight:600}
+.tog .slash{opacity:0}.tog[aria-pressed=true] .slash{opacity:1}
+
+.lhead{display:flex;align-items:center;justify-content:space-between;height:56px}
+.edit{height:56px;width:80px;display:flex;align-items:center;justify-content:flex-end;gap:8px;color:var(--soft);font-size:15px;border-radius:14px}
+.apps{display:grid;grid-template-columns:repeat(3,120px);gap:8px 12px;margin-top:8px}
+.app{height:78px;display:flex;flex-direction:column;justify-content:center;gap:9px;font-size:15px;line-height:20px;text-align:left;border-radius:14px;white-space:nowrap}
+.app svg{color:var(--ice);margin-left:-3px}
+
+.power{height:56px;display:flex}
+.lock{width:120px;height:56px;border-radius:16px;background:var(--fill);display:flex;align-items:center;justify-content:center;gap:10px;font-size:18px;font-weight:600}
+.lock svg{color:var(--ice)}
+.risk{flex:1;display:flex;gap:8px;margin-left:12px}
+.risk button{position:relative;flex:1 1 0;height:56px;border-radius:16px;overflow:hidden;font-size:15px;color:var(--danger);white-space:nowrap}
+.risk button.calm{color:var(--soft)}
+.risk small{display:block;font-size:12px;line-height:16px;color:var(--mute);margin-top:1px}
+.risk span{position:relative}
+.risk button::before{content:"";position:absolute;inset:0;background:var(--danger);opacity:.24;transform:scaleX(0);transform-origin:0 50%;transition:transform .2s ease-out}
+.risk button.calm::before{background:var(--ice)}
+.risk button:active::before{transform:scaleX(1);transition:transform 1s linear}
+
+/* press */
+.gear,.rnd,.tog,.edit,.app,.lock,.tp button{transition:transform .12s ease-out}
+.gear:active,.rnd:active,.tog:active,.edit:active,.app:active,.lock:active,.tp button:active{background:var(--press);color:var(--text);transform:scale(.95)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main class="frame">
+
+<header>
+  <div class="clock num">14:32</div>
+  <div class="date">Mon 28 Dec</div>
+  <div class="conn"><i></i>Connected · PC</div>
+  <button class="gear" aria-label="Settings"><svg width="28" height="28" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M10.4 5.3L10.5 2.7L13.5 2.7L13.6 5.3L15.7 6.1L17.5 4.4L19.6 6.5L17.9 8.3L18.7 10.4L21.3 10.5L21.3 13.5L18.7 13.6L17.9 15.7L19.6 17.5L17.5 19.6L15.7 17.9L13.6 18.7L13.5 21.3L10.5 21.3L10.4 18.7L8.3 17.9L6.5 19.6L4.4 17.5L6.1 15.7L5.3 13.6L2.7 13.5L2.7 10.5L5.3 10.4L6.1 8.3L4.4 6.5L6.5 4.4L8.3 6.1z"/></svg></button>
+</header>
+
+<section class="stats num" aria-label="PC status">
+  <svg width="0" height="0" aria-hidden="true"><defs><linearGradient id="area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#A5DCF7" stop-opacity=".22"/><stop offset="1" stop-color="#A5DCF7" stop-opacity="0"/></linearGradient></defs></svg>
+
+  <div class="g3" style="top:0">
+    <div><div class="k">GPU usage</div><div class="big">34<small>%</small></div></div>
+    <div><div class="k">GPU temperature</div><div class="big">58<small>°C</small></div></div>
+    <div class="temp"><svg class="graph" width="178" height="36" viewBox="0 0 178 36" role="img" aria-label="58 °C, in the normal range">
+      <g stroke-width="4" stroke-linecap="butt"><path d="M0 10H101.8M103.8 10H146.3" stroke="#22303D"/><path d="M148.3 10H178" stroke="#F2B35E" opacity=".6"/><path d="M0 10H83.1" stroke="#A5DCF7" opacity=".8"/></g>
+      <circle class="end" cx="83.1" cy="10" r="5"/>
+      <text x="0" y="33">Normal</text><text x="103.8" y="33">Warm</text><text x="178" y="33" text-anchor="end">Hot</text></svg></div>
+  </div>
+  <svg class="graph" style="top:128px" width="584" height="160" viewBox="0 0 584 160" role="img" aria-label="GPU usage history">
+    <path class="grid" d="M0 18H584M0 87H584M0 156H584"/>
+    <text x="0" y="12">100%</text><text x="0" y="81">50%</text>
+    <path d="M0.0 139.4 L24.1 135.3 L48.2 138.1 L72.2 131.2 L96.3 122.9 L120.4 127.0 L144.5 117.4 L168.6 120.1 L192.7 103.6 L216.8 80.1 L240.8 62.2 L264.9 53.9 L289.0 64.9 L313.1 58.0 L337.2 76.0 L361.2 88.4 L385.3 84.2 L409.4 99.4 L433.5 106.3 L457.6 102.2 L481.7 114.6 L505.8 118.7 L529.8 110.5 L553.9 113.2 L578.0 109.1 V156 H0Z" fill="url(#area)" stroke="none"/><path class="ln" d="M0.0 139.4 L24.1 135.3 L48.2 138.1 L72.2 131.2 L96.3 122.9 L120.4 127.0 L144.5 117.4 L168.6 120.1 L192.7 103.6 L216.8 80.1 L240.8 62.2 L264.9 53.9 L289.0 64.9 L313.1 58.0 L337.2 76.0 L361.2 88.4 L385.3 84.2 L409.4 99.4 L433.5 106.3 L457.6 102.2 L481.7 114.6 L505.8 118.7 L529.8 110.5 L553.9 113.2 L578.0 109.1"/><circle class="end" cx="578" cy="109.1" r="4.5"/>
+  </svg>
+
+  <hr style="top:311px">
+
+  <div class="g3" style="top:335px">
+    <div><div class="k">VRAM</div><div class="v">6.2<small>/ 16 GB</small></div><div class="track"><i style="transform:scaleX(.3875)"></i></div></div>
+    <div class="cpu"><div class="k">CPU</div><div class="v">18<small class="p">%</small></div><svg class="graph" width="78" height="30" viewBox="0 0 78 30" role="img" aria-label="CPU history"><path d="M0.0 20.8 L6.7 16.8 L13.5 19.2 L20.2 15.2 L26.9 4.0 L33.6 10.4 L40.4 17.6 L47.1 14.4 L53.8 7.2 L60.5 16.0 L67.3 18.4 L74.0 13.6 V30 H0Z" fill="url(#area)" stroke="none"/><path class="ln" style="stroke-width:1.6" d="M0.0 20.8 L6.7 16.8 L13.5 19.2 L20.2 15.2 L26.9 4.0 L33.6 10.4 L40.4 17.6 L47.1 14.4 L53.8 7.2 L60.5 16.0 L67.3 18.4 L74.0 13.6"/><circle class="end" cx="74" cy="13.6" r="3"/></svg><div class="track"><i style="transform:scaleX(.18)"></i></div></div>
+    <div><div class="k">RAM</div><div class="v">14.1<small>/ 32 GB</small></div><div class="track"><i style="transform:scaleX(.44)"></i></div></div>
+  </div>
+
+  <hr style="top:435px">
+
+  <div class="g3" style="top:457px">
+    <div><div class="k">Wi-Fi</div><div class="v">72<small class="p">%</small></div>
+      <svg class="graph" style="margin-top:25px" width="178" height="68" viewBox="0 0 178 68" role="img" aria-label="Signal strength 72%"><g stroke-width="4" stroke-linecap="butt"><path d="M2.0 68V60.0" stroke="#A5DCF7" opacity=".75"/><path d="M12.2 68V56.6" stroke="#A5DCF7" opacity=".75"/><path d="M22.5 68V53.2" stroke="#A5DCF7" opacity=".75"/><path d="M32.7 68V49.8" stroke="#A5DCF7" opacity=".75"/><path d="M42.9 68V46.4" stroke="#A5DCF7" opacity=".75"/><path d="M53.2 68V43.0" stroke="#A5DCF7" opacity=".75"/><path d="M63.4 68V39.6" stroke="#A5DCF7" opacity=".75"/><path d="M73.6 68V36.2" stroke="#A5DCF7" opacity=".75"/><path d="M83.9 68V32.8" stroke="#A5DCF7" opacity=".75"/><path d="M94.1 68V29.4" stroke="#A5DCF7" opacity=".75"/><path d="M104.4 68V26.0" stroke="#A5DCF7" opacity=".75"/><path d="M114.6 68V22.6" stroke="#A5DCF7" opacity=".75"/><path d="M124.8 68V19.2" stroke="#A5DCF7" opacity=".75"/><path d="M135.1 68V15.8" stroke="#22303D"/><path d="M145.3 68V12.4" stroke="#22303D"/><path d="M155.5 68V9.0" stroke="#22303D"/><path d="M165.8 68V5.6" stroke="#22303D"/><path d="M176.0 68V2.2" stroke="#22303D"/></g></svg>
+      <div class="link">5 GHz · 585 Mbps</div></div>
+    <div><div class="k key"><svg width="22" height="6" viewBox="0 0 22 6"><path class="ln" d="M1 3H21"/></svg>Network down</div><div class="v">42.6<small>Mbps</small></div></div>
+    <div><div class="k key"><svg width="22" height="6" viewBox="0 0 22 6"><path class="ln up" d="M1 3H21"/></svg>Network up</div><div class="v">3.1<small>Mbps</small></div></div>
+  </div>
+  <svg class="graph" style="left:202.67px;top:529px" width="381" height="125" viewBox="0 0 381 125" role="img" aria-label="Network history, down and up">
+    <path class="grid" d="M0 20H381M0 71H381M0 122H381"/>
+    <text x="0" y="14">60</text><text x="0" y="65">30</text>
+    <path d="M0.0 108.4 L23.4 101.6 L46.9 105.0 L70.3 84.6 L93.8 71.0 L117.2 77.8 L140.6 91.4 L164.1 64.2 L187.5 42.1 L210.9 33.6 L234.4 47.2 L257.8 69.3 L281.2 79.5 L304.7 60.8 L328.1 52.3 L351.6 57.4 L375.0 49.6 V122 H0Z" fill="url(#area)" stroke="none"/><path class="ln" d="M0.0 108.4 L23.4 101.6 L46.9 105.0 L70.3 84.6 L93.8 71.0 L117.2 77.8 L140.6 91.4 L164.1 64.2 L187.5 42.1 L210.9 33.6 L234.4 47.2 L257.8 69.3 L281.2 79.5 L304.7 60.8 L328.1 52.3 L351.6 57.4 L375.0 49.6"/><path class="ln up" d="M0.0 119.5 L23.4 118.6 L46.9 118.9 L70.3 115.2 L93.8 116.9 L117.2 117.8 L140.6 113.5 L164.1 111.8 L187.5 115.2 L210.9 116.9 L234.4 116.0 L257.8 117.6 L281.2 114.5 L304.7 113.2 L328.1 115.5 L351.6 117.1 L375.0 116.7"/>
+    <circle class="end" cx="375" cy="49.6" r="4.5"/><circle class="end" cx="375" cy="116.7" r="3" opacity=".75"/>
+  </svg>
+</section>
+
+<section class="ctl" aria-label="Controls">
+  <div style="top:0">
+    <div class="now"><div><h2>Glacier Lines</h2><p>Northern Static</p></div>
+    <div class="tp">
+      <button aria-label="Previous"><svg width="28" height="28" viewBox="0 0 24 24"><path d="M18.500 6v12L9 12zM6 6v12"/></svg></button>
+      <button class="play" aria-pressed="true" aria-label="Play or pause"><svg class="a" width="38" height="38" viewBox="0 0 24 24"><path d="M7 5.500h2.500v13H7zM14.500 5.500H17v13h-2.500z"/></svg><svg class="b" width="38" height="38" viewBox="0 0 24 24"><path d="M7.500 5v14L19 12z"/></svg></button>
+      <button aria-label="Next"><svg width="28" height="28" viewBox="0 0 24 24"><path d="M5.500 6v12L15 12zM18 6v12"/></svg></button>
+    </div></div>
+    <div class="track"><i style="transform:scaleX(.38)"></i></div>
+  </div>
+
+  <hr style="top:109px">
+
+  <div style="top:133px">
+    <div class="volrow">
+      <div><div class="k">Volume</div><div class="vol num"><b id="vol" style="font-weight:inherit">46</b><small>%</small></div></div>
+      <div class="pair">
+        <button class="rnd" data-v="-2" aria-label="Volume down"><svg width="28" height="28" viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+        <button class="rnd" data-v="2" aria-label="Volume up"><svg width="28" height="28" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button>
+      </div>
+    </div>
+    <div class="track" style="margin-top:14px"><i id="volbar" style="transform:scaleX(.46)"></i></div>
+    <div class="togs">
+      <button class="tog" aria-pressed="false" data-on="Muted" data-off="Mute off"><svg width="28" height="28" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.500 9.500zM15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11"/><path class="slash" d="M4 3.500l16 17"/></svg><span>Mute off</span></button>
+      <button class="tog" aria-pressed="true" data-on="Mic muted" data-off="Mic on"><svg width="28" height="28" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/><path class="slash" d="M4 3.500l16 17"/></svg><span>Mic muted</span></button>
+    </div>
+  </div>
+
+  <hr style="top:311px">
+
+  <div style="top:322px">
+    <div class="lhead"><div class="k">Launch</div><button class="edit"><svg width="20" height="20" viewBox="0 0 24 24"><path d="M4 20l1-4.500L16.500 4l3.500 3.500L8.500 19z"/></svg>Edit</button></div>
+    <div class="apps">
+      <button class="app"><svg width="28" height="28" viewBox="0 0 24 24"><path d="M4 10v4M8 6.500v11M12 9v6M16 4.500v15M20 10v4"/></svg><span>Granola</span></button>
+      <button class="app"><svg width="28" height="28" viewBox="0 0 24 24"><circle cx="7" cy="17.500" r="2.800"/><circle cx="17" cy="15.500" r="2.800"/><path d="M9.800 17.500V6l10-2v11.500"/></svg><span>Spotify</span></button>
+      <button class="app"><svg width="28" height="28" viewBox="0 0 24 24"><rect x="3" y="4.500" width="18" height="15" rx="2.500"/><path d="M3 9h18M12 11.500v5.500M9.250 14.250h5.500"/></svg><span>Chrome new tab</span></button>
+      <button class="app"><svg width="28" height="28" viewBox="0 0 24 24"><path d="M6 3.500h8.500L19 8v12.500H6zM9.500 11h6M9.500 14h6M9.500 17h3.500"/></svg><span>Notion</span></button>
+      <button class="app"><svg width="28" height="28" viewBox="0 0 24 24"><rect x="3.500" y="5" width="17" height="15.500" rx="2.500"/><path d="M3.500 10h17M8 3v4M16 3v4"/></svg><span>Calendar</span></button>
+      <button class="app"><svg width="28" height="28" viewBox="0 0 24 24"><path d="M4 8.500V4h4.500M15.500 4H20v4.500M20 15.500V20h-4.500M8.500 20H4v-4.500"/><circle cx="12" cy="12" r="2.600"/></svg><span>Screenshot</span></button>
+    </div>
+  </div>
+
+  <hr style="top:574px">
+
+  <div class="power" style="top:598px">
+    <button class="lock"><svg width="24" height="24" viewBox="0 0 24 24"><rect x="5" y="10.500" width="14" height="10" rx="2.500"/><path d="M8 10.500V7.500a4 4 0 0 1 8 0v3"/></svg>Lock</button>
+    <div class="risk">
+      <button class="calm"><span>Sleep<small>Hold</small></span></button>
+      <button><span>Restart<small>Hold</small></span></button>
+      <button><span>Shut down<small>Hold</small></span></button>
+    </div>
+  </div>
+</section>
+
+</main>
+<script>
+(function(){
+  document.addEventListener('touchstart',function(){},{passive:true}); // enables :active on iOS
+  var v=46,n=document.getElementById('vol'),bar=document.getElementById('volbar');
+  document.querySelectorAll('[data-v]').forEach(function(b){b.onclick=function(){
+    v=Math.max(0,Math.min(100,v+ +b.dataset.v));n.textContent=v;bar.style.transform='scaleX('+v/100+')';};});
+  document.querySelectorAll('[aria-pressed]').forEach(function(b){b.onclick=function(){
+    var on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on);
+    if(b.dataset.on)b.querySelector('span').textContent=on?b.dataset.on:b.dataset.off;};});
+})();
+</script>
+</body>
+</html>
