@@ -171,7 +171,7 @@ def create_app(agent: Agent, web_dir: Path | None = None) -> FastAPI:
     async def pair(request: Request):
         body = await read_object(request)
         code, name = body.get("code"), body.get("deviceName")
-        if not isinstance(code, str) or len(code) != 6 or not (code.isascii() and code.isdigit()):
+        if not security.is_pairing_code(code):
             raise ApiError(400, "bad_request", "code must be 6 digits.")
         name = name.strip() if isinstance(name, str) else ""
         if not 1 <= len(name) <= 40 or not name.isprintable():
@@ -202,8 +202,9 @@ def create_app(agent: Agent, web_dir: Path | None = None) -> FastAPI:
     async def pair_code(request: Request):
         require_loopback(request)
         code, left = agent.pairing.new_code()
-        return JSONResponse({"code": code, "expiresIn": left, "urls": lan_urls(agent.port)},
-                            headers={"Cache-Control": "no-store"})
+        return JSONResponse(
+            {"code": code, "expiresIn": left, "fixed": left is None, "urls": lan_urls(agent.port)},
+            headers={"Cache-Control": "no-store"})
 
     @app.get("/api/devices")
     async def devices(request: Request):

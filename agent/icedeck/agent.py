@@ -71,6 +71,7 @@ class Agent:
         self.power = power or PowerService()
         self.power.on_change = lambda state: self.broadcast({"type": "power", **state})
         self.pairing = pairing or Pairing()
+        self.pairing.fixed = lambda: self.store.pairing_code
         self.actions = Actions(self)
         self.history = History()
         self.stats: dict = {}

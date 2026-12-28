@@ -14,7 +14,8 @@ def wrong(code):
 
 def new_code(pc):
     body = pc.post("/api/pair/code").json()
-    assert set(body) == {"code", "expiresIn", "urls"} and body["expiresIn"] == 300
+    assert set(body) == {"code", "expiresIn", "fixed", "urls"}
+    assert body["expiresIn"] == 300 and body["fixed"] is False
     assert len(body["code"]) == 6
     return body["code"]
 

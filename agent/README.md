@@ -48,6 +48,18 @@ Edit `config.json`; the running agent picks the change up within a second.
 
 A file that cannot be read, or has invalid launchers, is copied to `config.json.bak` before it is replaced.
 
+## Fixed pairing code
+
+By default every pairing code is random and works once. To always use the same code, add this key to `config.json`:
+
+```json
+"pairingCode": "123456"
+```
+
+It must be 6 digits in quotes. The running agent picks it up within about a second; remove the key to return to one-time codes.
+This is less safe: anyone on the network who learns or guesses the code can pair, and a removed device can pair again
+with it. Changing or removing the code does not unpair devices. Five wrong tries still lock pairing for a minute.
+
 ## Test
 
 ```powershell

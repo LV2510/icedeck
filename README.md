@@ -60,6 +60,7 @@ IceDeck can lock and shut down your PC, so it is built to stay inside your home 
 
 - It only answers devices on the local network, and only under the PC's own address.
 - A device must be paired with a 6-digit code that is shown only on the PC itself. Codes are single-use, expire after five minutes, and lock for a minute after five wrong tries.
+- You can set a permanent pairing code in `config.json` instead ([how](agent/README.md#fixed-pairing-code)). It is less safe: anyone on your network who learns or guesses it can pair and control the PC. Prefer the one-time codes.
 - Paired devices hold a random token; the PC stores only its hash. Remove a device at any time from the pairing page.
 - A paired device cannot run arbitrary programs. From the iPad you can only pick apps from the Start menu, http/https addresses, and a fixed list of shortcuts. Free-form commands can only be added by editing `config.json` on the PC ([how](agent/README.md#command-launchers)).
 - Traffic is plain HTTP inside your network. Do not forward the port to the internet, and do not use IceDeck on a network you do not trust.

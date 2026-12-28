@@ -88,36 +88,48 @@ def hash_token(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8", "replace")).hexdigest()
 
 
+def is_pairing_code(value) -> bool:
+    return isinstance(value, str) and len(value) == 6 and value.isascii() and value.isdigit()
+
+
 class Pairing:
-    """One single-use code at a time, with a lock after repeated wrong guesses."""
+    """One single-use code at a time, with a lock after repeated wrong guesses.
+
+    When `fixed()` returns a code, that one replaces the random codes: it never expires
+    and stays valid after use. The lock works the same way.
+    """
 
     def __init__(self, clock=time.monotonic):
+        self.fixed = lambda: None  # the agent points this at the settings
         self._clock = clock
         self._code: str | None = None
         self._expires = 0.0
         self._attempts = 0
         self._locked_until = 0.0
 
-    def new_code(self) -> tuple[str, int]:
+    def new_code(self) -> tuple[str, int | None]:
+        """A new code and its lifetime, or the fixed code and None."""
+        if fixed := self.fixed():
+            return fixed, None
         self._code = f"{secrets.randbelow(10**6):06d}"
         self._expires = self._clock() + CODE_TTL
         self._attempts = 0
         return self._code, CODE_TTL
 
-    def current(self) -> tuple[str, int]:
+    def current(self) -> tuple[str, int | None]:
         """The code to show now: the live one, or a new one."""
         left = self._expires - self._clock()
-        if self._code is None or left < 1:
+        if self.fixed() or self._code is None or left < 1:
             return self.new_code()
         return self._code, int(left)
 
     def redeem(self, code: str) -> None:
-        """Consume the code, or raise ApiError."""
+        """Accept the code (a random one is used up), or raise ApiError."""
         now = self._clock()
         if now < self._locked_until:
             retry = max(1, int(self._locked_until - now + 0.999))
             raise ApiError(429, "locked", "Too many wrong codes. Try again shortly.", retryAfter=retry)
-        live = self._code if self._code and now < self._expires else None
+        live = self.fixed() or (self._code if now < self._expires else None)
         if live and hmac.compare_digest(live, code):
             self._code = None
             self._attempts = 0

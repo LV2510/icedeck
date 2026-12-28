@@ -1,4 +1,4 @@
-"""config.json: port, launchers and paired devices (token hashes only)."""
+"""config.json: port, launchers, paired devices (token hashes only) and an optional fixed pairing code."""
 
 import hmac
 import json
@@ -10,7 +10,7 @@ import time
 from pathlib import Path
 
 from .launchers import LauncherError, clean_launcher
-from .security import hash_token
+from .security import hash_token, is_pairing_code
 
 log = logging.getLogger(__name__)
 DEFAULT_PORT = 8765
@@ -25,7 +25,7 @@ class Store:
     """Holds the settings in memory and mirrors them to disk.
 
     The file may also be edited by hand while the agent runs (that is the only way to
-    add `command` launchers), so `refresh()` picks up outside changes.
+    add `command` launchers or a fixed pairing code), so `refresh()` picks up outside changes.
     """
 
     def __init__(self, folder: Path):
@@ -34,6 +34,8 @@ class Store:
         self.port = DEFAULT_PORT
         self.launchers: list[dict] | None = None  # None until defaults are chosen
         self.devices: list[dict] = []
+        self.pairing_code: str | None = None  # fixed code, only ever set in the file
+        self._pairing_entry: dict = {}  # the key as written, so that save() keeps it
         self._mtime: int | None = None
         self.folder.mkdir(parents=True, exist_ok=True)
         self.first_run = not self.path.exists()
@@ -99,6 +101,16 @@ class Store:
             if isinstance(d, dict) and isinstance(d.get("id"), str) and isinstance(d.get("tokenHash"), str)
         ]
 
+        previous, self.pairing_code = self.pairing_code, None
+        self._pairing_entry = {k: data[k] for k in ("pairingCode",) if k in data}
+        if self._pairing_entry:
+            if is_pairing_code(data["pairingCode"]):
+                self.pairing_code = data["pairingCode"]
+            else:
+                log.error("config.json: pairingCode ignored, it must be a string of 6 digits")
+        if self.pairing_code and self.pairing_code != previous:
+            log.warning("a fixed pairing code is in use, which is less safe than one-time codes")
+
     def _backup(self) -> None:
         try:
             shutil.copyfile(self.path, self.path.with_suffix(".json.bak"))
@@ -106,7 +118,7 @@ class Store:
             log.warning("could not back up config.json: %s", exc)
 
     def save(self) -> None:
-        data = {"port": self.port, "launchers": self.launchers or [], "devices": self.devices}
+        data = {"port": self.port, **self._pairing_entry, "launchers": self.launchers or [], "devices": self.devices}
         temp = self.path.with_suffix(f".{os.getpid()}.tmp")
         with open(temp, "w", encoding="utf-8") as handle:
             json.dump(data, handle, indent=2, ensure_ascii=False)

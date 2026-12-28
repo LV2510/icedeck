@@ -41,7 +41,7 @@ const data = JSON.parse($('data').textContent);
 let ends = Date.now() + data.expiresIn * 1000, live = true, known = new Set(data.devices.map(d => d.id));
 
 function tick() {
-  if (!live) return;
+  if (data.fixed || !live) return;
   const left = Math.max(0, Math.ceil((ends - Date.now()) / 1000));
   if (left === 0) return retire('This code has expired.');
   $('left').textContent = 'Expires in ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0');
@@ -70,7 +70,7 @@ function draw(devices) {
     remove.textContent = 'Remove';
     remove.setAttribute('aria-label', 'Remove ' + d.name);
     remove.onclick = async () => {
-      if (!confirm('Remove ' + d.name + '? It will need a new code to connect again.')) return;
+      if (!confirm('Remove ' + d.name + '? It will need ' + (data.fixed ? 'the' : 'a new') + ' code to connect again.')) return;
       await fetch('/api/devices/' + encodeURIComponent(d.id), {method: 'DELETE'}).catch(() => {});
       refresh();
     };
@@ -87,16 +87,18 @@ async function refresh() {
     if (text === last) return;
     last = text;
     const added = devices.find(d => !known.has(d.id));
-    if (added) retire(added.name + ' is paired.');
+    if (added && data.fixed) $('left').textContent = added.name + ' is paired.';
+    else if (added) retire(added.name + ' is paired.');
     known = new Set(devices.map(d => d.id));
     draw(devices);
   } catch (e) { /* the agent is restarting; try again on the next round */ }
 }
-$('new').onclick = async () => {
+if (!data.fixed) $('new').onclick = async () => {
   try {
     const reply = await fetch('/api/pair/code', {method: 'POST'});
     if (!reply.ok) throw 0;
     const body = await reply.json();
+    if (body.fixed) return location.reload();
     ends = Date.now() + body.expiresIn * 1000;
     live = true;
     $('code').textContent = body.code;
@@ -117,13 +119,23 @@ def _script_json(value) -> str:
     return text.replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
 
 
-def render(code: str, expires_in: int, urls: list[str], devices: list[dict], nonce: str) -> str:
+def render(code: str, expires_in: int | None, urls: list[str], devices: list[dict], nonce: str) -> str:
+    """The page. `expires_in` is None for a fixed code."""
+    fixed = expires_in is None
     if urls:
         qr = segno.make(urls[0], error="m").svg_inline(scale=6, border=0, dark="#070B11", omitsize=True)
         address = f'<div class="qr">{qr}</div>' + "".join(f'<p class="addr">{escape(u)}</p>' for u in urls)
     else:
         address = '<p class="none">This PC has no local network address. Connect it to your network and reload.</p>'
-    data = _script_json({"expiresIn": expires_in, "devices": devices})
+    if fixed:
+        status = '<span id="left" role="status">Fixed code. It does not expire.</span>'
+        retry = "wait a minute and try again"
+        source = ('\n<p class="note">The code is set by pairingCode in config.json. '
+                  "To return to one-time codes, remove it there and reload this page.</p>")
+    else:
+        status = '<button id="new" type="button">New code</button><span id="left" role="status"></span>'
+        retry, source = "wait a minute and press New code", ""
+    data = _script_json({"expiresIn": expires_in, "fixed": fixed, "devices": devices})
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -140,13 +152,13 @@ def render(code: str, expires_in: int, urls: list[str], devices: list[dict], non
 <div>
 <h2>Pairing code</h2>
 <div class="code" id="code">{escape(code)}</div>
-<div class="row"><button id="new" type="button">New code</button><span id="left" role="status"></span></div>
+<div class="row">{status}</div>
 <ol>
 <li>Scan the QR code with the iPad camera and open the address in Safari.</li>
 <li>Tap Share, then Add to Home Screen, and open IceDeck from there.</li>
 <li>Type the pairing code.</li>
 </ol>
-<p class="note">After 5 wrong codes, wait a minute and press New code. The iPad and this PC must be on the same network.</p>
+<p class="note">After 5 wrong codes, {retry}. The iPad and this PC must be on the same network.</p>{source}
 </div>
 </div>
 <section>

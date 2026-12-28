@@ -14,7 +14,7 @@ This document is the contract. If the agent and the web app disagree, this docum
 1. **Local network only.** The agent rejects any client whose IP is not loopback, private (10/8, 172.16/12, 192.168/16, fc00::/7) or link-local.
 2. **Host check.** The `Host` header must be an IP literal in those ranges, `localhost`, or the PC's own hostname (with or without `.local`). Anything else gets `403`. This blocks DNS rebinding.
 3. **Origin check.** For the WebSocket handshake and every non-GET request, an `Origin` header, when present, must have the same host and port as the `Host` header. Otherwise `403` (WebSocket: close code `4403`).
-4. **Pairing.** A device proves it is in the room by typing a 6-digit code that is only ever shown on the PC itself. It receives a long-lived random device token. The agent stores only the SHA-256 hash of each token.
+4. **Pairing.** A device proves it is in the room by typing a 6-digit code that is only ever shown on the PC itself. It receives a long-lived random device token. The agent stores only the SHA-256 hash of each token. Codes are random and single-use, unless the PC's owner sets a fixed code in the config file (section 7). A fixed code is optional and weaker than one-time codes.
 5. **Token on every call.** REST: `Authorization: Bearer <token>`. WebSocket: the first message. Tokens never go in URLs.
 6. **Loopback-only admin.** Showing pairing codes and managing paired devices only works from the PC itself (client IP loopback and `Host` is `localhost` or `127.0.0.1`).
 7. **No arbitrary commands over the network.** A paired device can only launch Start-menu apps from the list the agent offers, open http/https URLs, and trigger keyboard shortcuts from a fixed preset list. Free-form commands can only be defined by editing the config file on the PC.
@@ -40,12 +40,14 @@ Errors use the HTTP status plus `{"error": "<code>", "message": "<human text>"}`
 
 A code is single-use and expires 5 minutes after it is shown. After 5 wrong attempts the current code is discarded and pairing is locked for 60 seconds.
 
+With a fixed code (section 7), only that code is accepted. It does not expire and is not used up by pairing. Wrong attempts lock pairing in the same way, but the fixed code is kept and works again when the lock ends.
+
 ### Loopback only (no token, PC itself)
 
 | Method | Path | Result |
 |---|---|---|
 | GET | `/pair` | HTML page: QR code and address for the iPad, the current pairing code, paired devices with a Remove button. |
-| POST | `/api/pair/code` | New code: `{"code": "123456", "expiresIn": 300, "urls": ["http://192.168.1.20:8765/"]}` |
+| POST | `/api/pair/code` | New code: `{"code": "123456", "expiresIn": 300, "fixed": false, "urls": ["http://192.168.1.20:8765/"]}`. With a fixed code nothing is generated: the same object with that code, `"expiresIn": null` and `"fixed": true`. |
 | GET | `/api/devices` | `{"devices": [{"id", "name", "createdAt", "lastSeenAt"}]}` |
 | DELETE | `/api/devices/{id}` | `204`. Open connections of that device are closed with `4401`. |
 
@@ -212,4 +214,5 @@ With the environment variable `ICEDECK_DRY_RUN=1` the agent executes no side eff
 ## 7. Files and settings
 
 - Agent data lives in `%USERPROFILE%\.icedeck\` (override with `ICEDECK_HOME`): `config.json` holds the port, launchers and paired devices (token hashes only).
+- `config.json` may also hold `"pairingCode": "123456"`, a fixed pairing code: a string of exactly 6 digits. Any other value is ignored and logged. It is optional, can only be set by editing the file (no endpoint sets it, and only the loopback-only pairing routes show it), and applies within about a second without a restart. It is weaker than one-time codes: anyone on the network who learns or guesses it can pair until it is changed or removed.
 - Client-side settings (temperature thresholds, volume step, device name) live in the web app's `localStorage`, next to the device token.
